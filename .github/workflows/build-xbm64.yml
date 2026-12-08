@@ -22,7 +22,7 @@ jobs:
           get Externals/mupen64plus-rsp-hle   mupen64plus/mupen64plus-rsp-hle   561e951decbb7d0bd1589c3d8e3453fbed8d585b
           get Externals/mupen64plus-audio-sdl mupen64plus/mupen64plus-audio-sdl 5c58d3f69c8fdcc23b8d9dbd47685ab84bd0e08e
           get Externals/mupen64plus-input-sdl mupen64plus/mupen64plus-input-sdl 076f551c9ac63591d8986a5cc07072b4b736ffd9
-          get Externals/GLideN64              gonetz/GLideN64                   c8ef81c9aede9f67f6ed3d3426c90541f9f13e
+          get Externals/GLideN64              gonetz/GLideN64                   c8ef81c7d9aede9f67f6ed3d3426c90541f9f13e
           get Externals/rcheevos              RetroAchievements/rcheevos        8b0188fe69e9b125e20cbdb45d3e43f53f98c590
           get Externals/libpng                pnggroup/libpng                   ed217e3e601d8e462f7fd1e04bed43ac42212429
           get Externals/zlib                  madler/zlib                       v1.3.1
