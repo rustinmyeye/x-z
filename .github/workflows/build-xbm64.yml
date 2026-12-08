@@ -1,0 +1,71 @@
+name: Build XBM64
+on:
+  workflow_dispatch:
+    inputs:
+      dynarec:
+        description: "Fast CPU recompiler (try OFF if the build fails on it)"
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Get source and dependencies
+        shell: bash
+        run: |
+          git clone https://github.com/YTReviveMe/XBM64 src
+          cd src
+          get() { git clone "https://github.com/$2" "$1" && git -C "$1" checkout "$3" && git -C "$1" submodule update --init --recursive; }
+          get Externals/mupen64plus-core      mupen64plus/mupen64plus-core      53a08fceb71653000dd6640cac05eb390fba7885
+          get Externals/mupen64plus-rsp-hle   mupen64plus/mupen64plus-rsp-hle   561e951decbb7d0bd1589c3d8e3453fbed8d585b
+          get Externals/mupen64plus-audio-sdl mupen64plus/mupen64plus-audio-sdl 5c58d3f69c8fdcc23b8d9dbd47685ab84bd0e08e
+          get Externals/mupen64plus-input-sdl mupen64plus/mupen64plus-input-sdl 076f551c9ac63591d8986a5cc07072b4b736ffd9
+          get Externals/GLideN64              gonetz/GLideN64                   c8ef81c9aede9f67f6ed3d3426c90541f9f13e
+          get Externals/rcheevos              RetroAchievements/rcheevos        8b0188fe69e9b125e20cbdb45d3e43f53f98c590
+          get Externals/libpng                pnggroup/libpng                   ed217e3e601d8e462f7fd1e04bed43ac42212429
+          get Externals/zlib                  madler/zlib                       v1.3.1
+          get Externals/uwp-deps              worleydl/uwp-dep                  8b9c5a5488153b37b7d82b975580c8413bc7cce1
+          get References/RMG                  Rosalie241/RMG                    7e4e402f277803d3a998e96ea
+
+      - name: Install NASM
+        shell: pwsh
+        run: |
+          choco install nasm -y
+          "C:\Program Files\NASM" | Out-File $env:GITHUB_PATH -Append
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $dyn = if ('${{ inputs.dynarec }}' -eq 'true') { 'ON' } else { 'OFF' }
+          cmake -S src/ports/uwp -B build -G "Visual Studio 17 2022" -A x64 "-DXB_MUPEN_ENABLE_DYNAREC=$dyn"
+
+      - name: Build package
+        shell: pwsh
+        run: >
+          msbuild build/xb-mupen64plus-uwp.sln /m /p:Configuration=Release /p:Platform=x64
+          /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly
+          /p:GenerateAppxPackageOnBuild=true /p:AppxPackageSigningEnabled=false
+
+      - name: Sign with a throwaway certificate
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=XB Mupen64Plus" -CertStoreLocation Cert:\CurrentUser\My
+          $signtool = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          $pkgs = Get-ChildItem build -Recurse -Include *.appx,*.msix | Where-Object FullName -notmatch '\\Dependencies\\'
+          if (-not $pkgs) { throw "No package was produced" }
+          New-Item -ItemType Directory out | Out-Null
+          foreach ($p in $pkgs) {
+            & $signtool sign /fd SHA256 /sha1 $cert.Thumbprint $p.FullName
+            if ($LASTEXITCODE) { throw "Signing failed" }
+            Copy-Item $p.FullName out
+          }
+          Get-ChildItem build -Recurse -Include *.appx,*.msix | Where-Object FullName -match '\\Dependencies\\x64\\' | Copy-Item -Destination out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XBM64-xbox
+          path: out/
