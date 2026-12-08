@@ -51,6 +51,31 @@ jobs:
           PY
           python fix.py
 
+      - name: Add declarations GLideN64 needs on UWP
+        shell: bash
+        run: |
+          cat > src/ports/uwp/gliden_shim.h <<'H'
+          #pragma once
+          #include <windows.h>
+          #ifdef __cplusplus
+          extern "C" {
+          #endif
+          PROC WINAPI wglGetProcAddress(LPCSTR name);
+          #ifdef __cplusplus
+          }
+          #endif
+          #pragma pack(push, 2)
+          typedef struct tagBITMAPFILEHEADER {
+              WORD bfType;
+              DWORD bfSize;
+              WORD bfReserved1;
+              WORD bfReserved2;
+              DWORD bfOffBits;
+          } BITMAPFILEHEADER, *LPBITMAPFILEHEADER, *PBITMAPFILEHEADER;
+          #pragma pack(pop)
+          H
+          echo 'target_compile_options(mupen64plus_video_gliden64_uwp PRIVATE "/FI${CMAKE_CURRENT_SOURCE_DIR}/gliden_shim.h")' >> src/ports/uwp/CMakeLists.txt
+
       - name: Install NASM
         shell: pwsh
         run: |
