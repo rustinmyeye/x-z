@@ -29,6 +29,28 @@ jobs:
           get Externals/uwp-deps              worleydl/uwp-dep                  8b9c5a5488153b37b7d82b975580c8413bc7cce1
           get References/RMG                  Rosalie241/RMG                    7e4e402f277803d3a998e96ea
 
+      - name: Add missing input block
+        shell: bash
+        run: |
+          cat > fix.py <<'PY'
+          import re
+          p = "src/Externals/mupen64plus-input-sdl/src/plugin.c"
+          s = open(p, newline="").read().replace("\r\n", "\n")
+          block = "\n".join([
+              '    {',
+              '        const char* input_blocked = SDL_GetHint("XB_MUPEN_INPUT_BLOCKED");',
+              '        if (input_blocked != NULL && strcmp(input_blocked, "1") == 0)',
+              '        {',
+              '            memset(Keys, 0, sizeof(BUTTONS));',
+              '            return;',
+              '        }',
+              '    }', ''])
+          s, n = re.subn(r"(CALL GetKeys\([^)]*\)\s*\{\n)", lambda m: m.group(1) + block, s)
+          assert n == 1, "GetKeys not found"
+          open(p, "w", newline="").write(s)
+          PY
+          python fix.py
+
       - name: Install NASM
         shell: pwsh
         run: |
